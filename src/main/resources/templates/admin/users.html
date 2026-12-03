@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Пользователи')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin}">← Админ-панель</a></p>
+    <h1>Пользователи</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <div class="table-filter">
+        <input type="text" id="userFilter" placeholder="Поиск по логину…">
+        <select id="statusFilter">
+            <option value="">Все</option>
+            <option value="active">Только активные</option>
+            <option value="blocked">Только заблокированные</option>
+        </select>
+        <span class="muted">Показано: <b id="userShown">0</b></span>
+    </div>
+
+    <table class="table" id="usersTable">
+        <thead>
+        <tr><th>Логин</th><th>Роль</th><th>Регистрация</th><th>В избранном</th><th>Статус</th><th></th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="u : ${users}" th:attr="data-name=${#strings.toLowerCase(u.username)},data-status=${u.blocked ? 'blocked' : 'active'}"
+            th:classappend="${u.blocked} ? 'row-blocked'">
+            <td>
+                <span th:text="${u.username}">логин</span>
+                <span class="chip" th:if="${#authentication.name == u.username}">это вы</span>
+            </td>
+            <td>
+                <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" class="role-form"
+                      th:unless="${#authentication.name == u.username}">
+                    <select name="role" onchange="this.form.submit()">
+                        <option value="USER" th:selected="${u.role.name() == 'USER'}">Пользователь</option>
+                        <option value="ADMIN" th:selected="${u.role.name() == 'ADMIN'}">Администратор</option>
+                    </select>
+                </form>
+                <span th:if="${#authentication.name == u.username}">Администратор</span>
+            </td>
+            <td th:text="${u.createdAt != null} ? ${#temporals.format(u.createdAt, 'dd.MM.yyyy')} : '—'">01.12.2026</td>
+            <td th:text="${u.favorites.size()}">0</td>
+            <td>
+                <span class="status-badge st-bad" th:if="${u.blocked}">Заблокирован</span>
+                <span class="status-badge st-ok" th:unless="${u.blocked}">Активен</span>
+            </td>
+            <td class="actions">
+                <a class="btn btn-small btn-outline" th:href="@{/admin/users/{id}(id=${u.id})}">Избранное</a>
+                <th:block th:unless="${#authentication.name == u.username}">
+                    <form th:if="${!u.blocked}" th:action="@{/admin/users/{id}/block(id=${u.id})}" method="post"
+                          onsubmit="return confirm('Заблокировать пользователя? Он не сможет войти на сайт.');">
+                        <button type="submit" class="btn btn-small btn-danger">Заблокировать</button>
+                    </form>
+                    <form th:if="${u.blocked}" th:action="@{/admin/users/{id}/unblock(id=${u.id})}" method="post">
+                        <button type="submit" class="btn btn-small">Разблокировать</button>
+                    </form>
+                </th:block>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<script>
+    // быстрый поиск и фильтр по статусу без перезагрузки страницы
+    (function () {
+        var rows = document.querySelectorAll('#usersTable tbody tr');
+        var text = document.getElementById('userFilter');
+        var status = document.getElementById('statusFilter');
+        var shown = document.getElementById('userShown');
+
+        function apply() {
+            var q = text.value.trim().toLowerCase(), st = status.value, n = 0;
+            rows.forEach(function (row) {
+                var ok = (!q || row.dataset.name.indexOf(q) !== -1) && (!st || row.dataset.status === st);
+                row.style.display = ok ? '' : 'none';
+                if (ok) n++;
+            });
+            shown.textContent = n;
+        }
+
+        text.addEventListener('input', apply);
+        status.addEventListener('change', apply);
+        apply();
+    })();
+</script>
+</body>
+</html>

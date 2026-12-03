@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Личный кабинет')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <h1>👤 Личный кабинет</h1>
+    <p class="muted">Вы вошли как <b th:text="${username}">user</b></p>
+
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <th:block sec:authorize="hasRole('USER')">
+
+        <div class="alert notify-box" th:if="${!newReplyIds.isEmpty()}">
+            🔔 Баба Шура ответила на ваши отзывы: <b th:text="${newReplyIds.size()}">1</b>
+        </div>
+
+        <!-- мои отзывы -->
+        <h2 id="my-reviews">Мои отзывы (<span th:text="${reviews.size()}">0</span>)</h2>
+        <p class="muted" th:if="${reviews.isEmpty()}">
+            Вы ещё не оставляли отзывов. Откройте любой рецепт, чтобы поделиться впечатлением.
+        </p>
+
+        <div class="review" th:each="rv : ${reviews}" th:classappend="${newReplyIds.contains(rv.id)} ? 'review-new'">
+            <a th:href="@{/recipes/{id}(id=${rv.recipe.id})}" th:text="${rv.recipe.title}">Рецепт</a>
+            <span class="stars" th:text="'★ ' + ${rv.rating} + '/5'">★ 5/5</span>
+            <span class="muted" th:text="${#temporals.format(rv.createdAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+            <span class="muted" th:if="${rv.editedAt != null}">(изменён)</span>
+            <p th:text="${rv.text}">Текст</p>
+
+            <div class="admin-reply" th:if="${rv.adminReply != null}">
+                <span class="badge-new" th:if="${newReplyIds.contains(rv.id)}">НОВОЕ</span>
+                <b>Баба Шура ответила</b>
+                <span class="muted" th:text="${#temporals.format(rv.repliedAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+                <p th:text="${rv.adminReply}">Текст ответа</p>
+            </div>
+
+            <details class="edit-review">
+                <summary>✏️ Изменить отзыв</summary>
+                <form th:action="@{/reviews/{id}/edit(id=${rv.id})}" method="post" class="form">
+                    <input type="hidden" name="back" value="account">
+                    <label>Оценка
+                        <select name="rating">
+                            <option value="5" th:selected="${rv.rating == 5}">5 — отлично</option>
+                            <option value="4" th:selected="${rv.rating == 4}">4 — хорошо</option>
+                            <option value="3" th:selected="${rv.rating == 3}">3 — нормально</option>
+                            <option value="2" th:selected="${rv.rating == 2}">2 — плохо</option>
+                            <option value="1" th:selected="${rv.rating == 1}">1 — ужасно</option>
+                        </select>
+                    </label>
+                    <label>Текст отзыва
+                        <textarea name="text" rows="3" maxlength="2000" required th:text="${rv.text}"></textarea>
+                    </label>
+                    <button type="submit" class="btn btn-small">Сохранить</button>
+                </form>
+            </details>
+
+            <form th:action="@{/reviews/{id}/delete(id=${rv.id})}" method="post"
+                  onsubmit="return confirm('Удалить отзыв?');">
+                <input type="hidden" name="back" value="account">
+                <button type="submit" class="btn btn-small btn-danger">Удалить отзыв</button>
+            </form>
+        </div>
+
+        <!-- мои рецепты -->
+        <h2 id="my-recipes">Мои рецепты (<span th:text="${myRecipes.size()}">0</span>)</h2>
+        <p>
+            <a class="btn" th:href="@{/account/recipes/new}">+ Предложить рецепт</a>
+            <span class="muted small">Новые рецепты публикуются после проверки администратором.</span>
+        </p>
+
+        <table class="table" th:if="${!myRecipes.isEmpty()}">
+            <thead><tr><th>Рецепт</th><th>Статус</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="r : ${myRecipes}">
+                <td>
+                    <a th:href="@{/recipes/{id}(id=${r.id})}" th:text="${r.title}">Название</a>
+                    <div class="muted small" th:if="${r.status.name() == 'REJECTED'}">
+                        Причина отказа: <span th:text="${r.rejectReason}">причина</span>
+                    </div>
+                </td>
+                <td>
+                    <span class="status-badge" th:text="${r.status.label}"
+                          th:classappend="${r.status.name() == 'APPROVED'} ? 'st-ok' : (${r.status.name() == 'REJECTED'} ? 'st-bad' : 'st-wait')">
+                        На модерации</span>
+                </td>
+                <td class="actions">
+                    <th:block th:if="${!r.approved}">
+                        <a class="btn btn-small btn-outline" th:href="@{/account/recipes/{id}/edit(id=${r.id})}">Изменить</a>
+                        <form th:action="@{/account/recipes/{id}/delete(id=${r.id})}" method="post"
+                              onsubmit="return confirm('Удалить рецепт?');">
+                            <button type="submit" class="btn btn-small btn-danger">Удалить</button>
+                        </form>
+                    </th:block>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- избранное -->
+        <h2>Избранное и папки</h2>
+        <p>
+            Папок: <b th:text="${folderCount}">0</b> —
+            <a th:href="@{/favorites}">перейти в избранное</a>
+        </p>
+    </th:block>
+
+    <!-- смена пароля (для всех) -->
+    <h2 id="password">Смена пароля</h2>
+    <form th:action="@{/account/password}" method="post" class="form narrow-form">
+        <label>Текущий пароль
+            <input type="password" name="current" required autocomplete="current-password">
+        </label>
+        <label>Новый пароль (не менее 6 символов)
+            <input type="password" name="password" required minlength="6" autocomplete="new-password">
+        </label>
+        <label>Повторите новый пароль
+            <input type="password" name="confirm" required minlength="6" autocomplete="new-password">
+        </label>
+        <button type="submit" class="btn">Сменить пароль</button>
+    </form>
+</main>
+</body>
+</html>

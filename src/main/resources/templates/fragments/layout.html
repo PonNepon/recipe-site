@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' — Рецепты от Бабы Шуры'">Рецепты от Бабы Шуры</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<header th:fragment="navbar" class="site-header">
+    <!-- верхняя тонкая полоса: девиз и вход / профиль -->
+    <div class="hdr-top">
+        <div class="container hdr-top-inner">
+            <span class="hdr-slogan">👵 Готовим с душой — как у бабушки</span>
+            <div class="hdr-user">
+                <th:block sec:authorize="hasRole('USER')">
+                    <a class="notify" th:if="${unreadReplies != null and unreadReplies > 0}"
+                       th:href="@{/account#my-reviews}"
+                       th:text="${unreadReplies == 1} ? '🔔 Баба Шура ответила на ваш отзыв' : '🔔 Ответов от Бабы Шуры: ' + ${unreadReplies}">🔔</a>
+                </th:block>
+                <span sec:authorize="isAuthenticated()" class="hdr-who">
+                    <span class="avatar"
+                          th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">U</span>
+                    <b sec:authentication="name">user</b>
+                </span>
+                <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="hdr-form">
+                    <button type="submit" class="hdr-btn">Выйти</button>
+                </form>
+                <a sec:authorize="!isAuthenticated()" th:href="@{/login}" class="hdr-btn">Войти</a>
+                <a sec:authorize="!isAuthenticated()" th:href="@{/register}" class="hdr-btn hdr-btn-solid">Регистрация</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- основная часть: логотип и меню -->
+    <div class="hdr-main">
+        <div class="container hdr-main-inner">
+            <a class="brand-logo" th:href="@{/}">
+                <span class="brand-pot">🍲</span>
+                <span class="brand-text">
+                    <b>Рецепты от Бабы Шуры</b>
+                    <small>вкусно · просто · по-домашнему</small>
+                </span>
+            </a>
+            <nav class="hdr-nav">
+                <a th:href="@{/}">🏠 Все рецепты</a>
+                <a th:href="@{/top}">🏆 Топ-10</a>
+                <a th:href="@{/favorites}" sec:authorize="hasRole('USER')">⭐ Избранное</a>
+                <a th:href="@{/account}" sec:authorize="isAuthenticated()">👤 Кабинет</a>
+                <th:block sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/admin}">⚙️ Админ-панель</a>
+                    <a th:href="@{/admin/moderation}">📝 Модерация
+                        <span class="nav-badge" th:if="${pendingRecipes != null and pendingRecipes > 0}"
+                              th:text="${pendingRecipes}">1</span></a>
+                </th:block>
+            </nav>
+        </div>
+    </div>
+
+    <!-- «скатерть в клетку» -->
+    <div class="hdr-check"></div>
+
+    <script>
+        // подсвечиваем пункт меню текущего раздела (выбираем самую длинную подходящую ссылку)
+        (function () {
+            var path = location.pathname, best = null, bestLen = -1;
+            document.querySelectorAll('.hdr-nav a').forEach(function (a) {
+                var href = a.getAttribute('href');
+                var match = href === path || (href !== '/' && path.indexOf(href + '/') === 0);
+                if (match && href.length > bestLen) { best = a; bestLen = href.length; }
+            });
+            if (best) { best.classList.add('is-current'); }
+        })();
+    </script>
+</header>
+
+<!-- карточка рецепта в списке -->
+<article th:fragment="recipeCard(recipe)" class="card">
+    <h3><a th:href="@{/recipes/{id}(id=${recipe.id})}" th:text="${recipe.title}">Название</a></h3>
+    <p class="meta">
+        <span th:if="${recipe.category != null}" class="tag" th:text="${recipe.category.name}">Категория</span>
+        <span>⏱ <span th:text="${recipe.cookingTimeMinutes}">30</span> мин</span>
+        <span th:if="${!recipe.reviews.isEmpty()}">
+            ★ <span th:text="${#numbers.formatDecimal(recipe.averageRating, 1, 1)}">4.5</span>
+            (<span th:text="${recipe.reviews.size()}">2</span>)
+        </span>
+    </p>
+    <p th:text="${recipe.description}">Описание</p>
+    <p class="ingredients">
+        <span class="chip" th:each="ing : ${recipe.ingredients}" th:text="${ing.name}">Ингредиент</span>
+    </p>
+</article>
+<!-- панель выбора ингредиентов: ряд категорий, раскрываются по наведению / клику -->
+<div th:fragment="ingredientPicker(groups, selectedIds, fieldName)" class="ing-picker">
+    <div class="ing-tabs">
+        <button type="button" class="ing-tab" th:each="g, st : ${groups}">
+            <span th:text="${g.key}">Группа</span>
+            <span class="ing-count" hidden>0</span>
+        </button>
+    </div>
+    <div class="ing-panels">
+        <div class="ing-panel" th:each="g, st : ${groups}" hidden>
+            <div class="ing-cols">
+                <label class="ing-item" th:each="ing : ${g.value}">
+                    <input type="checkbox" th:name="${fieldName}" th:value="${ing.id}"
+                           th:checked="${selectedIds.contains(ing.id)}">
+                    <span th:text="${ing.name}">Ингредиент</span>
+                </label>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var picker = document.currentScript.parentElement;
+            var tabs = picker.querySelectorAll('.ing-tab');
+            var panels = picker.querySelectorAll('.ing-panel');
+            var pinned = null;   // категория, на которую кликнули
+            var hovered = null;  // категория под курсором (работает, только пока ничего не закреплено)
+
+            function render() {
+                var active = (pinned !== null) ? pinned : hovered;
+                picker.classList.toggle('has-pinned', pinned !== null);
+                tabs.forEach(function (tab, i) {
+                    tab.classList.toggle('is-active', i === active);
+                    tab.classList.toggle('is-pinned', i === pinned);
+                    panels[i].hidden = (i !== active);
+                });
+            }
+
+            function updateCounts() {
+                panels.forEach(function (panel, i) {
+                    var n = panel.querySelectorAll('input:checked').length;
+                    var badge = tabs[i].querySelector('.ing-count');
+                    badge.textContent = n;
+                    badge.hidden = (n === 0);
+                });
+            }
+
+            tabs.forEach(function (tab, i) {
+                tab.addEventListener('mouseenter', function () {
+                    if (pinned === null) {
+                        hovered = i;
+                        render();
+                    }
+                });
+                tab.addEventListener('click', function () {
+                    pinned = (pinned === i) ? null : i;
+                    hovered = (pinned === null) ? i : null;
+                    render();
+                });
+            });
+
+            picker.addEventListener('mouseleave', function () {
+                hovered = null;
+                render();
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!picker.contains(e.target)) {
+                    hovered = null;
+                    render();
+                }
+            });
+
+            picker.addEventListener('change', updateCounts);
+
+            updateCounts();
+            render();
+        })();
+    </script>
+</div>
+<!-- карточка рецепта в результатах поиска: показывает совпадения с выбранными ингредиентами -->
+<article th:fragment="recipeCardMatch(recipe, selectedIds, matched, missing)" class="card">
+    <h3><a th:href="@{/recipes/{id}(id=${recipe.id})}" th:text="${recipe.title}">Название</a></h3>
+    <p class="meta">
+        <span th:if="${recipe.category != null}" class="tag" th:text="${recipe.category.name}">Категория</span>
+        <span>⏱ <span th:text="${recipe.cookingTimeMinutes}">30</span> мин</span>
+        <span th:if="${!recipe.reviews.isEmpty()}">
+            ★ <span th:text="${#numbers.formatDecimal(recipe.averageRating, 1, 1)}">4.5</span>
+            (<span th:text="${recipe.reviews.size()}">2</span>)
+        </span>
+    </p>
+    <p th:if="${!selectedIds.isEmpty()}">
+        <span class="match-badge" th:classappend="${matched == selectedIds.size()} ? 'match-full'"
+              th:text="'Совпало ' + ${matched} + ' из ' + ${selectedIds.size()}">Совпало 2 из 3</span>
+    </p>
+    <div class="missing" th:if="${!selectedIds.isEmpty() and missing != null}"
+         th:classappend="${missing.isEmpty()} ? 'is-ok'">
+        <span th:if="${missing.isEmpty()}" class="missing-ok">✅ Всё нужное есть — можно готовить!</span>
+        <span th:unless="${missing.isEmpty()}">
+            🛒 Докупить: <b th:text="${missing.size()}">2</b> —
+            <span th:text="${#strings.listJoin(missing, ', ')}">Сыр, Мука</span>
+        </span>
+    </div>
+    <p th:text="${recipe.description}">Описание</p>
+    <p class="ingredients">
+        <span class="chip" th:each="ing : ${recipe.ingredients}" th:text="${ing.name}"
+              th:classappend="${selectedIds.contains(ing.id)} ? 'chip-match'">Ингредиент</span>
+    </p>
+</article>
+</body>
+</html>

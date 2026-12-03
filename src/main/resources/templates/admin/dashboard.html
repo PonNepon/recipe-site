@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Админ-панель')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <h1>Админ-панель</h1>
+
+    <div class="grid stats">
+        <a class="card stat" th:href="@{/admin/recipes}"><b th:text="${recipeCount}">0</b>рецептов</a>
+        <a class="card stat" th:href="@{/admin/categories}"><b th:text="${categoryCount}">0</b>категорий</a>
+        <a class="card stat" th:href="@{/admin/ingredients}"><b th:text="${ingredientCount}">0</b>ингредиентов</a>
+        <a class="card stat" th:href="@{/admin/reviews}"><b th:text="${reviewCount}">0</b>отзывов</a>
+        <a class="card stat" th:href="@{/admin/users}"><b th:text="${userCount}">0</b>пользователей</a>
+        <a class="card stat" th:href="@{/admin/moderation}"><b th:text="${pendingRecipes}">0</b>на модерации</a>
+    </div>
+
+    <p>
+        <a class="btn" th:href="@{/admin/recipes/new}">+ Добавить рецепт</a>
+        <a class="btn btn-outline" th:href="@{/admin/categories}">Категории</a>
+        <a class="btn btn-outline" th:href="@{/admin/ingredients}">Ингредиенты</a>
+        <a class="btn btn-outline" th:href="@{/admin/reviews}">Модерация отзывов</a>
+        <a class="btn btn-outline" th:href="@{/admin/users}">Пользователи</a>
+    </p>
+
+    <h2>📊 Статистика</h2>
+    <div class="dash-toolbar">
+        <span class="muted">Период:</span>
+        <button type="button" class="period-btn" data-days="7">7 дней</button>
+        <button type="button" class="period-btn is-active" data-days="14">14 дней</button>
+        <button type="button" class="period-btn" data-days="30">30 дней</button>
+    </div>
+
+    <div class="chart-grid">
+        <section class="card chart-card">
+            <h3>👥 Новые пользователи</h3>
+            <p class="chart-sum" id="usersSum">загрузка…</p>
+            <div id="usersChart"></div>
+        </section>
+        <section class="card chart-card">
+            <h3>💬 Отзывы по дням</h3>
+            <p class="chart-sum" id="reviewsSum">загрузка…</p>
+            <div id="reviewsChart"></div>
+        </section>
+    </div>
+
+    <section class="card chart-card">
+        <h3>🔥 Самые обсуждаемые рецепты</h3>
+        <p class="chart-sum">по числу отзывов за всё время</p>
+        <div id="topChart"></div>
+    </section>
+</main>
+
+<script th:inline="javascript">
+    var DATA_URL = /*[[@{/admin/stats/data}]]*/ '/admin/stats/data';
+    var RECIPE_URL = /*[[@{/recipes/}]]*/ '/recipes/';
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
+
+    // «2026-12-03» -> «03.12»
+    function dayLabel(iso) {
+        var p = iso.split('-');
+        return p[2] + '.' + p[1];
+    }
+
+    function total(points) {
+        return points.reduce(function (sum, p) { return sum + p.count; }, 0);
+    }
+
+    // столбчатая диаграмма из HTML и CSS (без внешних библиотек)
+    function barChart(points, cssClass) {
+        var max = Math.max.apply(null, points.map(function (p) { return p.count; }).concat([1]));
+        var step = points.length > 21 ? 4 : (points.length > 10 ? 2 : 1); // подписи реже, если дней много
+        var cols = points.map(function (p, i) {
+            var h = Math.round(p.count * 100 / max);
+            return '<div class="bar-col" title="' + dayLabel(p.date) + ': ' + p.count + '">' +
+                '<span class="bar-val">' + (p.count > 0 ? p.count : '') + '</span>' +
+                '<div class="bar-area"><div class="bar ' + cssClass + '" style="height:' + h + '%"></div></div>' +
+                '<span class="bar-label">' + (i % step === 0 ? dayLabel(p.date) : '') + '</span>' +
+                '</div>';
+        });
+        return '<div class="bars">' + cols.join('') + '</div>';
+    }
+
+    function topList(items) {
+        if (!items.length) {
+            return '<p class="muted">Пока нет отзывов.</p>';
+        }
+        var max = items[0].reviews;
+        return '<ol class="top-bars">' + items.map(function (r) {
+            var w = Math.round(r.reviews * 100 / max);
+            return '<li>' +
+                '<a href="' + RECIPE_URL + r.id + '">' + esc(r.title) + '</a>' +
+                '<span class="hval"><b>' + r.reviews + '</b> отз. · ★ ' + r.rating.toFixed(1) + '</span>' +
+                '<div class="hbar"><div style="width:' + w + '%"></div></div>' +
+                '</li>';
+        }).join('') + '</ol>';
+    }
+
+    function render(data) {
+        document.getElementById('usersChart').innerHTML = barChart(data.newUsers, 'bar-users');
+        document.getElementById('reviewsChart').innerHTML = barChart(data.newReviews, 'bar-reviews');
+        document.getElementById('usersSum').textContent = 'Всего за период: ' + total(data.newUsers);
+        document.getElementById('reviewsSum').textContent = 'Всего за период: ' + total(data.newReviews);
+        document.getElementById('topChart').innerHTML = topList(data.discussed);
+    }
+
+    function load(days) {
+        fetch(DATA_URL + '?days=' + days)
+            .then(function (r) { return r.json(); })
+            .then(render)
+            .catch(function () {
+                document.getElementById('usersSum').textContent = 'Не удалось загрузить данные';
+                document.getElementById('reviewsSum').textContent = 'Не удалось загрузить данные';
+            });
+    }
+
+    document.querySelectorAll('.period-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.period-btn').forEach(function (b) { b.classList.remove('is-active'); });
+            btn.classList.add('is-active');
+            load(btn.dataset.days);
+        });
+    });
+    load(14);
+</script>
+</body>
+</html>

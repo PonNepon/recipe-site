@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Рецепты (админ)')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin}">← Админ-панель</a></p>
+    <h1>Рецепты</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <p><a class="btn" th:href="@{/admin/recipes/new}">+ Добавить рецепт</a></p>
+
+    <table class="table">
+        <thead><tr><th>Название</th><th>Категория</th><th>Ингредиентов</th><th>Отзывов</th><th>В избранном</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="r : ${recipes}">
+            <td><a th:href="@{/recipes/{id}(id=${r.id})}" th:text="${r.title}">Название</a></td>
+            <td th:text="${r.category != null} ? ${r.category.name} : '—'">Категория</td>
+            <td th:text="${r.ingredients.size()}">0</td>
+            <td th:text="${r.reviews.size()}">0</td>
+            <td th:text="${r.favoritedBy.size()}">0</td>
+            <td>
+                <span th:text="${r.status.label}">Опубликован</span>
+                <span class="muted small" th:if="${r.author != null}" th:text="'· ' + ${r.author.username}"></span>
+            </td>
+            <td class="actions">
+                <a class="btn btn-small btn-outline" th:href="@{/admin/recipes/{id}/edit(id=${r.id})}">Изменить</a>
+                <form th:action="@{/admin/recipes/{id}/delete(id=${r.id})}" method="post"
+                      onsubmit="return confirm('Удалить рецепт?');">
+                    <button type="submit" class="btn btn-small btn-danger">Удалить</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

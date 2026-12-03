@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Главная')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+
+    <!-- приветствие, мудрость дня и кнопка «Что приготовить сегодня?» -->
+    <section class="hero">
+        <div class="hero-main">
+            <h1>Добро пожаловать на кухню Бабы Шуры! 👵</h1>
+            <p class="hero-sub">Скажи, что есть в холодильнике, — и мы подскажем, что приготовить.</p>
+            <a class="btn-random" th:href="@{/random}">🎲 Что приготовить сегодня?</a>
+        </div>
+        <figure class="wisdom">
+            <figcaption>✨ Мудрость дня от Бабы Шуры</figcaption>
+            <blockquote th:text="'«' + ${wisdom} + '»'">«Не спеши мешать — вкус любит терпение.»</blockquote>
+        </figure>
+    </section>
+
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <!-- поиск -->
+    <form th:action="@{/}" method="get" class="search search-panel">
+        <h2 class="panel-title">🔍 Найти рецепт</h2>
+
+        <div class="search-title">
+            <label>Название рецепта
+                <input type="text" name="q" th:value="${query}" placeholder="Например: суп, блины, салат">
+            </label>
+        </div>
+
+        <fieldset>
+            <legend>Что у вас есть в холодильнике? Наведите курсор на категорию</legend>
+            <div th:replace="~{fragments/layout :: ingredientPicker(${ingredientGroups}, ${selectedIds}, 'ingredients')}"></div>
+        </fieldset>
+
+        <details class="exclude-box" th:open="${!excludedIds.isEmpty()}">
+            <summary>🚫 Исключить ингредиенты (аллергия, не любите)
+                <span class="muted" th:if="${!excludedIds.isEmpty()}">
+                    — выбрано: <b th:text="${excludedIds.size()}">1</b>
+                </span>
+            </summary>
+            <div th:replace="~{fragments/layout :: ingredientPicker(${ingredientGroups}, ${excludedIds}, 'exclude')}"></div>
+        </details>
+
+        <div class="search-row">
+            <label>Категория
+                <select name="category">
+                    <option value="">Все категории</option>
+                    <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                            th:selected="${c.id == selectedCategory}">Категория</option>
+                </select>
+            </label>
+            <label>Время приготовления
+                <select name="maxTime">
+                    <option value="">Любое</option>
+                    <option value="15" th:selected="${maxTime != null and maxTime == 15}">до 15 минут</option>
+                    <option value="30" th:selected="${maxTime != null and maxTime == 30}">до 30 минут</option>
+                    <option value="60" th:selected="${maxTime != null and maxTime == 60}">до 1 часа</option>
+                    <option value="90" th:selected="${maxTime != null and maxTime == 90}">до 1,5 часов</option>
+                </select>
+            </label>
+            <label>Сортировка
+                <select name="sort">
+                    <option value="match" th:selected="${sort == 'match'}">Больше совпадений сначала</option>
+                    <option value="title" th:selected="${sort == 'title'}">По названию</option>
+                    <option value="time" th:selected="${sort == 'time'}">Быстрые сначала</option>
+                    <option value="rating" th:selected="${sort == 'rating'}">По рейтингу</option>
+                </select>
+            </label>
+            <div class="search-actions">
+                <button type="submit" class="btn btn-find">🔍 Найти</button>
+                <a th:href="@{/}" class="btn btn-reset">✖ Сбросить</a>
+            </div>
+        </div>
+    </form>
+
+    <h2>Найдено рецептов: <span th:text="${recipes.size()}">0</span></h2>
+    <p class="muted small" th:if="${!selectedIds.isEmpty()}">
+        🛒 Соль, воду и чёрный перец считаем «всегда дома» — в блоке «Докупить» они не показываются.
+    </p>
+    <p th:if="${recipes.isEmpty()}" class="muted">Ничего не найдено. Попробуйте ослабить условия поиска.</p>
+
+    <div class="grid">
+        <th:block th:each="r : ${recipes}">
+            <article th:replace="~{fragments/layout :: recipeCardMatch(${r}, ${selectedIds}, ${matchCounts[r.id] ?: 0}, ${missingMap[r.id]})}"></article>
+        </th:block>
+    </div>
+</main>
+</body>
+</html>

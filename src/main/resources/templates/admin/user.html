@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Пользователь')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin/users}">← К списку пользователей</a></p>
+    <h1>Пользователь <span th:text="${profile.username}">логин</span></h1>
+    <p class="muted">Роль: <span th:text="${profile.role}">USER</span></p>
+
+    <h2>Избранные рецепты (<span th:text="${favorites.size()}">0</span>)</h2>
+    <p th:if="${favorites.isEmpty()}" class="muted">Избранного нет.</p>
+
+    <table class="table" th:if="${!favorites.isEmpty()}">
+        <thead><tr><th>Рецепт</th><th>Категория</th><th>Время, мин</th></tr></thead>
+        <tbody>
+        <tr th:each="r : ${favorites}">
+            <td><a th:href="@{/recipes/{id}(id=${r.id})}" th:text="${r.title}">Название</a></td>
+            <td th:text="${r.category != null} ? ${r.category.name} : '—'">Категория</td>
+            <td th:text="${r.cookingTimeMinutes}">30</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head(${recipe.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container recipe-page">
+    <p><a th:href="@{/}">← Ко всем рецептам</a></p>
+
+    <h1 th:text="${recipe.title}">Название</h1>
+
+    <!-- статус рецепта, предложенного пользователем -->
+    <div class="alert warn" th:if="${!recipe.approved}">
+        <b th:text="${recipe.status.label}">На модерации</b>
+        <span th:if="${recipe.status.name() == 'PENDING'}">
+            — рецепт виден только автору и администратору, пока его не одобрят.</span>
+        <span th:if="${recipe.status.name() == 'REJECTED'}">
+            — причина: <span th:text="${recipe.rejectReason}">причина</span></span>
+    </div>
+
+    <p class="meta">
+        <span th:if="${recipe.category != null}" class="tag" th:text="${recipe.category.name}">Категория</span>
+        <span>⏱ <span th:text="${recipe.cookingTimeMinutes}">30</span> мин</span>
+        <span th:if="${!recipe.reviews.isEmpty()}">
+            ★ <span th:text="${#numbers.formatDecimal(recipe.averageRating, 1, 1)}">4.5</span>
+        </span>
+        <span th:if="${recipe.author != null}">✍️ Автор: <b th:text="${recipe.author.username}">user</b></span>
+    </p>
+
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <!-- избранное и папки: только для обычных пользователей -->
+    <th:block sec:authorize="hasRole('USER')">
+        <th:block th:if="${recipe.approved}">
+            <form th:action="@{/recipes/{id}/favorite(id=${recipe.id})}" method="post">
+                <button type="submit" class="btn" th:classappend="${favorite} ? 'btn-outline'"
+                        th:text="${favorite} ? '★ Убрать из избранного' : '☆ В избранное'">В избранное</button>
+            </form>
+
+            <form th:if="${favorite}" th:action="@{/recipes/{id}/folders(id=${recipe.id})}" method="post"
+                  class="folder-form">
+                <b>📁 Папки:</b>
+                <label class="chip chip-check" th:each="f : ${folders}">
+                    <input type="checkbox" name="folderIds" th:value="${f.id}"
+                           th:checked="${folderIds.contains(f.id)}">
+                    <span th:text="${f.name}">Папка</span>
+                </label>
+                <input type="text" name="newFolder" maxlength="60" placeholder="Новая папка, например «На праздник»">
+                <button type="submit" class="btn btn-small btn-outline">Сохранить папки</button>
+            </form>
+        </th:block>
+    </th:block>
+
+    <p th:text="${recipe.description}">Описание</p>
+
+    <h2>Ингредиенты</h2>
+
+    <th:block th:if="${!recipe.items.isEmpty()}">
+        <div class="servings" id="servings">
+            <span>Порций:</span>
+            <button type="button" class="srv-btn" data-n="2" th:classappend="${recipe.servings == 2} ? 'is-active'">2</button>
+            <button type="button" class="srv-btn" data-n="4" th:classappend="${recipe.servings == 4} ? 'is-active'">4</button>
+            <button type="button" class="srv-btn" data-n="6" th:classappend="${recipe.servings == 6} ? 'is-active'">6</button>
+            <button type="button" class="srv-btn is-active"
+                    th:if="${recipe.servings != 2 and recipe.servings != 4 and recipe.servings != 6}"
+                    th:attr="data-n=${recipe.servings}"
+                    th:text="'по рецепту (' + ${recipe.servings} + ')'">по рецепту</button>
+        </div>
+
+        <ul class="amount-list" id="amountList" th:attr="data-base=${recipe.servings}">
+            <li th:each="it : ${recipe.items}">
+                <span class="am-name" th:text="${it.ingredient.name}">Ингредиент</span>
+                <span class="am-dots"></span>
+                <span class="am-val" th:text="${it.display}"
+                      th:attr="data-amount=${it.amount},data-unit=${it.unit}">4 шт.</span>
+            </li>
+        </ul>
+
+        <script>
+            // пересчёт количеств при выборе числа порций
+            (function () {
+                var list = document.getElementById('amountList');
+                var base = parseInt(list.dataset.base, 10);
+                if (!list || isNaN(base) || base < 1) return;
+                var buttons = document.querySelectorAll('#servings .srv-btn');
+
+                // то же округление, что и в Java (RecipeIngredient.formatAmount)
+                function fmt(value, unit) {
+                    var u = (unit || '').trim(), number;
+                    if (u === 'г' || u === 'мл') {
+                        var r = value >= 100 ? Math.round(value / 5) * 5 : Math.round(value);
+                        number = String(Math.max(r, 1));
+                    } else {
+                        var q = Math.max(0.25, Math.round(value * 4) / 4);
+                        var whole = Math.floor(q), frac = q - whole;
+                        var f = frac === 0.25 ? '¼' : frac === 0.5 ? '½' : frac === 0.75 ? '¾' : '';
+                        number = whole === 0 ? f : String(whole) + f;
+                    }
+                    return u ? number + ' ' + u : number;
+                }
+
+                function render(n) {
+                    list.querySelectorAll('.am-val[data-amount]').forEach(function (el) {
+                        var amount = parseFloat(el.dataset.amount);
+                        if (!isNaN(amount)) {
+                            el.textContent = fmt(amount * n / base, el.dataset.unit);
+                        }
+                    });
+                }
+
+                buttons.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        buttons.forEach(function (b) { b.classList.remove('is-active'); });
+                        btn.classList.add('is-active');
+                        render(parseInt(btn.dataset.n, 10));
+                    });
+                });
+            })();
+        </script>
+    </th:block>
+
+    <!-- рецепт на модерации: ингредиенты показываем так, как их ввёл автор -->
+    <p class="pre" th:if="${recipe.items.isEmpty() and recipe.draftAmounts != null}"
+       th:text="${recipe.draftAmounts}">Яйца | 4 | шт.</p>
+
+    <!-- у старых рецептов без количеств — просто список ингредиентов -->
+    <p th:if="${recipe.items.isEmpty() and recipe.draftAmounts == null}">
+        <span class="chip" th:each="ing : ${recipe.ingredients}" th:text="${ing.name}">Ингредиент</span>
+    </p>
+
+    <h2>Приготовление</h2>
+    <p class="pre" th:text="${recipe.instructions}">Инструкция</p>
+    <aside class="baba-tip">
+        <div class="baba-avatar">👵</div>
+        <div>
+            <div class="baba-tip-head">Совет Бабы Шуры</div>
+            <p th:text="${tip}">Совет</p>
+        </div>
+    </aside>
+
+    <!-- отзывы доступны только у опубликованных рецептов -->
+    <th:block th:if="${recipe.approved}">
+        <h2>Отзывы (<span th:text="${recipe.reviews.size()}">0</span>)</h2>
+
+        <!-- обычный пользователь: форма нового отзыва или управление своим отзывом -->
+        <th:block sec:authorize="hasRole('USER')">
+            <section th:if="${myReview == null}">
+                <form th:action="@{/recipes/{id}/reviews(id=${recipe.id})}" method="post" class="form">
+                    <label>Оценка
+                        <select name="rating">
+                            <option value="5">5 — отлично</option>
+                            <option value="4">4 — хорошо</option>
+                            <option value="3">3 — нормально</option>
+                            <option value="2">2 — плохо</option>
+                            <option value="1">1 — ужасно</option>
+                        </select>
+                    </label>
+                    <label>Ваш отзыв
+                        <textarea name="text" rows="3" maxlength="2000" required></textarea>
+                    </label>
+                    <button type="submit" class="btn">Отправить отзыв</button>
+                </form>
+            </section>
+
+            <section th:if="${myReview != null}" class="review review-mine">
+                <b>✏️ Ваш отзыв</b>
+                <span class="muted">— один отзыв на рецепт; его можно изменить или удалить</span>
+                <form th:action="@{/reviews/{id}/edit(id=${myReview.id})}" method="post" class="form">
+                    <label>Оценка
+                        <select name="rating">
+                            <option value="5" th:selected="${myReview.rating == 5}">5 — отлично</option>
+                            <option value="4" th:selected="${myReview.rating == 4}">4 — хорошо</option>
+                            <option value="3" th:selected="${myReview.rating == 3}">3 — нормально</option>
+                            <option value="2" th:selected="${myReview.rating == 2}">2 — плохо</option>
+                            <option value="1" th:selected="${myReview.rating == 1}">1 — ужасно</option>
+                        </select>
+                    </label>
+                    <label>Текст отзыва
+                        <textarea name="text" rows="3" maxlength="2000" required th:text="${myReview.text}"></textarea>
+                    </label>
+                    <button type="submit" class="btn btn-small">Сохранить изменения</button>
+                </form>
+                <form th:action="@{/reviews/{id}/delete(id=${myReview.id})}" method="post"
+                      onsubmit="return confirm('Удалить отзыв?');">
+                    <button type="submit" class="btn btn-small btn-danger">Удалить отзыв</button>
+                </form>
+            </section>
+        </th:block>
+
+        <p sec:authorize="!isAuthenticated()" class="muted">
+            <a th:href="@{/login}">Войдите</a>, чтобы оставить отзыв или добавить рецепт в избранное.
+        </p>
+
+        <div class="review" th:each="rv : ${recipe.reviews}"
+             th:classappend="${myReview != null and myReview.id == rv.id} ? 'review-mine'">
+            <b th:text="${rv.author.username}">автор</b>
+            <span class="stars" th:text="'★ ' + ${rv.rating} + '/5'">★ 5/5</span>
+            <span class="muted" th:text="${#temporals.format(rv.createdAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+            <span class="muted" th:if="${rv.editedAt != null}">(изменён)</span>
+            <p th:text="${rv.text}">Текст отзыва</p>
+            <div class="admin-reply" th:if="${rv.adminReply != null}">
+                <b>Ответ администратора</b>
+                <span class="muted" th:text="${#temporals.format(rv.repliedAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+                <p th:text="${rv.adminReply}">Текст ответа</p>
+            </div>
+        </div>
+    </th:block>
+</main>
+</body>
+</html>

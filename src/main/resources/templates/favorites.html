@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Избранное')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <h1>Избранные рецепты</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <!-- папки -->
+    <div class="folder-bar">
+        <a class="folder-chip" th:href="@{/favorites}" th:classappend="${activeFolder == null} ? 'is-active'">
+            ⭐ Все (<span th:text="${totalCount}">0</span>)
+        </a>
+        <a class="folder-chip" th:each="f : ${folders}" th:href="@{/favorites(folder=${f.id})}"
+           th:classappend="${activeFolder != null and activeFolder.id == f.id} ? 'is-active'">
+            📁 <span th:text="${f.name}">Папка</span> (<span th:text="${f.recipes.size()}">0</span>)
+        </a>
+    </div>
+
+    <div class="folder-tools">
+        <form th:action="@{/favorites/folders}" method="post" class="form inline-form">
+            <input type="text" name="name" maxlength="60" required placeholder="Новая папка: «На праздник», «Быстрые ужины»…">
+            <button type="submit" class="btn btn-small">Создать папку</button>
+        </form>
+        <form th:if="${activeFolder != null}" method="post"
+              th:action="@{/favorites/folders/{id}/delete(id=${activeFolder.id})}"
+              onsubmit="return confirm('Удалить папку? Рецепты останутся в избранном.');">
+            <button type="submit" class="btn btn-small btn-danger">
+                Удалить папку «<span th:text="${activeFolder.name}">имя</span>»
+            </button>
+        </form>
+    </div>
+    <p class="muted small">
+        Чтобы положить рецепт в папку, откройте его и отметьте папки под кнопкой «В избранное».
+    </p>
+
+    <p th:if="${recipes.isEmpty()}" class="muted">
+        <span th:if="${activeFolder == null}">Пока пусто. Откройте любой рецепт и нажмите «В избранное».</span>
+        <span th:if="${activeFolder != null}">В этой папке пока нет рецептов.</span>
+    </p>
+    <div class="grid">
+        <th:block th:each="r : ${recipes}">
+            <article th:replace="~{fragments/layout :: recipeCard(${r})}"></article>
+        </th:block>
+    </div>
+</main>
+</body>
+</html>

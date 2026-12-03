@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Модерация рецептов')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin}">← Админ-панель</a></p>
+    <h1>📝 Модерация рецептов</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+
+    <p class="muted" th:if="${pending.isEmpty()}">Новых рецептов на проверке нет. 🎉</p>
+
+    <article class="card mod-card" th:each="r : ${pending}">
+        <h3>
+            <a th:href="@{/recipes/{id}(id=${r.id})}" th:text="${r.title}">Название</a>
+        </h3>
+        <p class="meta">
+            <span>✍️ <b th:text="${r.author != null} ? ${r.author.username} : '—'">автор</b></span>
+            <span th:if="${r.category != null}" class="tag" th:text="${r.category.name}">Категория</span>
+            <span>⏱ <span th:text="${r.cookingTimeMinutes}">30</span> мин</span>
+            <span>🍽 на <span th:text="${r.servings}">4</span> порц.</span>
+        </p>
+        <p th:text="${r.description}">Описание</p>
+
+        <div class="mod-cols">
+            <div>
+                <b>Ингредиенты (как ввёл автор)</b>
+                <pre class="mod-pre" th:text="${r.amountsText}">Яйца | 4 | шт.</pre>
+            </div>
+            <div>
+                <b>Способ приготовления</b>
+                <pre class="mod-pre" th:text="${r.instructions}">Шаги</pre>
+            </div>
+        </div>
+
+        <div class="mod-actions">
+            <form th:action="@{/admin/moderation/{id}/approve(id=${r.id})}" method="post">
+                <button type="submit" class="btn">✅ Одобрить и опубликовать</button>
+            </form>
+            <a class="btn btn-outline" th:href="@{/admin/recipes/{id}/edit(id=${r.id})}">✏️ Поправить</a>
+            <form th:action="@{/admin/moderation/{id}/reject(id=${r.id})}" method="post" class="reject-form">
+                <input type="text" name="reason" maxlength="400" placeholder="Причина отказа (увидит автор)">
+                <button type="submit" class="btn btn-danger">Отклонить</button>
+            </form>
+        </div>
+    </article>
+</main>
+</body>
+</html>

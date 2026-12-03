@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Топ-10')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <h1>🏆 Топ-10 рецептов</h1>
+    <p class="muted">Рейтинг по числу пользователей, которые добавили рецепт в избранное.</p>
+
+    <p th:if="${top.isEmpty()}" class="muted">Пока никто не добавил рецепты в избранное.</p>
+
+    <ol class="top-list">
+        <li class="card top-item" th:each="e : ${top}">
+            <div class="top-place" th:classappend="${e.place le 3} ? ('top-place-' + ${e.place})"
+                 th:text="${e.place}">1</div>
+
+            <div class="top-body">
+                <h3><a th:href="@{/recipes/{id}(id=${e.recipe.id})}" th:text="${e.recipe.title}">Название</a></h3>
+                <p class="meta">
+                    <span th:if="${e.recipe.category != null}" class="tag" th:text="${e.recipe.category.name}">Категория</span>
+                    <span>⏱ <span th:text="${e.recipe.cookingTimeMinutes}">30</span> мин</span>
+                    <span th:if="${!e.recipe.reviews.isEmpty()}">
+                        ★ <span th:text="${#numbers.formatDecimal(e.recipe.averageRating, 1, 1)}">4.5</span>
+                        (<span th:text="${e.recipe.reviews.size()}">2</span>)
+                    </span>
+                </p>
+                <blockquote class="top-quote" th:with="q=${quotes[e.place - 1]}">
+                    <p th:text="'«' + ${q[0]} + '»'">Текст отзыва</p>
+                    <footer th:text="'— ' + ${q[1]}">Подпись</footer>
+                </blockquote>
+                <div class="top-bar">
+                    <div class="top-bar-fill"
+                         th:style="'width:' + ${maxFavorites > 0 ? e.favorites * 100 / maxFavorites : 0} + '%'"></div>
+                </div>
+            </div>
+
+            <div class="top-count">
+                <b th:text="${e.favorites}">12</b>
+                <span>в избранном</span>
+            </div>
+        </li>
+    </ol>
+</main>
+</body>
+</html>

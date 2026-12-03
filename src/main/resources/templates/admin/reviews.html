@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Модерация отзывов')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin}">← Админ-панель</a></p>
+    <h1>Модерация отзывов</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+
+    <!-- сортировка и фильтр -->
+    <form th:action="@{/admin/reviews}" method="get" class="review-filter">
+        <label>Сортировка
+            <select name="sort" onchange="this.form.submit()">
+                <option value="new" th:selected="${sort == 'new'}">Сначала новые</option>
+                <option value="old" th:selected="${sort == 'old'}">Сначала старые</option>
+                <option value="worst" th:selected="${sort == 'worst'}">Сначала плохие (1★ → 5★)</option>
+                <option value="best" th:selected="${sort == 'best'}">Сначала хорошие (5★ → 1★)</option>
+            </select>
+        </label>
+        <label class="check">
+            <input type="checkbox" name="unanswered" value="true" th:checked="${unanswered}"
+                   onchange="this.form.submit()">
+            только без ответа
+        </label>
+        <span class="muted">Показано отзывов: <b th:text="${reviews.size()}">0</b></span>
+    </form>
+
+    <p th:if="${reviews.isEmpty()}" class="muted">Отзывов нет.</p>
+
+    <div class="review" th:each="rv : ${reviews}" th:id="'review-' + ${rv.id}">
+        <b th:text="${rv.author.username}">автор</b> о рецепте
+        <a th:href="@{/recipes/{id}(id=${rv.recipe.id})}" th:text="${rv.recipe.title}">рецепт</a>
+        <span class="stars" th:text="'★ ' + ${rv.rating} + '/5'">★ 5/5</span>
+        <span class="muted" th:text="${#temporals.format(rv.createdAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+        <p th:text="${rv.text}">Текст</p>
+
+        <div class="admin-reply" th:if="${rv.adminReply != null}">
+            <b>Ваш ответ</b>
+            <span class="muted" th:text="${#temporals.format(rv.repliedAt, 'dd.MM.yyyy HH:mm')}">дата</span>
+            <p th:text="${rv.adminReply}">Текст ответа</p>
+        </div>
+
+        <div class="reply-block">
+            <!-- шаблоны подбираются по оценке: 4–5 — благодарность, 3 — нейтральные, 1–2 — извинения -->
+            <div class="tpl-row"
+                 th:with="group=${rv.rating >= 4 ? tplPositive : (rv.rating == 3 ? tplNeutral : tplNegative)}">
+                <span class="muted">Шаблоны ответа:</span>
+                <button type="button" class="tpl-btn" th:each="t : ${group}"
+                        th:text="${t[0]}" th:attr="data-text=${t[1]}">Шаблон</button>
+            </div>
+
+            <form th:action="@{/admin/reviews/{id}/reply(id=${rv.id})}" method="post" class="reply-form">
+                <input type="hidden" name="sort" th:value="${sort}">
+                <input type="hidden" name="unanswered" th:value="${unanswered}">
+                <textarea name="reply" rows="3" maxlength="2000"
+                          placeholder="Напишите ответ или выберите шаблон выше (пустое поле удалит ответ)"
+                          th:text="${rv.adminReply}"></textarea>
+                <button type="submit" class="btn btn-small"
+                        th:text="${rv.adminReply == null} ? 'Ответить' : 'Изменить ответ'">Ответить</button>
+            </form>
+        </div>
+
+        <form th:action="@{/admin/reviews/{id}/delete(id=${rv.id})}" method="post"
+              onsubmit="return confirm('Удалить отзыв?');">
+            <input type="hidden" name="sort" th:value="${sort}">
+            <input type="hidden" name="unanswered" th:value="${unanswered}">
+            <button type="submit" class="btn btn-small btn-danger">Удалить отзыв</button>
+        </form>
+    </div>
+</main>
+
+<script>
+    // клик по шаблону подставляет его текст в окно ответа — дальше его можно отредактировать
+    document.querySelectorAll('.tpl-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var area = btn.closest('.reply-block').querySelector('textarea');
+            area.value = btn.dataset.text;
+            area.focus();
+        });
+    });
+</script>
+</body>
+</html>

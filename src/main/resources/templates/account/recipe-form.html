@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Мой рецепт')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/account#my-recipes}">← В личный кабинет</a></p>
+    <h1 th:text="${recipe.id == null} ? 'Предложить рецепт' : 'Редактирование рецепта'">Рецепт</h1>
+    <p class="muted">
+        После отправки рецепт проверит администратор. Одобренный рецепт появится на сайте
+        и в поиске по ингредиентам.
+    </p>
+
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+    <div class="alert warn" th:if="${recipe.status.name() == 'REJECTED'}">
+        Рецепт был отклонён: <b th:text="${recipe.rejectReason}">причина</b>.
+        Исправьте его и отправьте снова.
+    </div>
+
+    <form th:action="@{/account/recipes/save}" method="post" class="form wide">
+        <input type="hidden" name="id" th:value="${recipe.id}">
+
+        <label>Название
+            <input type="text" name="title" th:value="${recipe.title}" required maxlength="200">
+        </label>
+        <label>Краткое описание
+            <textarea name="description" rows="2" maxlength="2000" th:text="${recipe.description}"></textarea>
+        </label>
+        <label>Категория
+            <select name="categoryId">
+                <option value="">— без категории —</option>
+                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${recipe.category != null and recipe.category.id == c.id}">Категория</option>
+            </select>
+        </label>
+        <label>Время приготовления, мин
+            <input type="number" name="cookingTime" min="1" max="1440" th:value="${recipe.cookingTimeMinutes}">
+        </label>
+        <label>На сколько порций рассчитаны ингредиенты
+            <input type="number" name="servings" min="1" max="50" th:value="${recipe.servings}">
+        </label>
+
+        <label>Ингредиенты
+            <textarea name="amounts" rows="8" required
+                      placeholder="Яйца | 4 | шт.&#10;Молоко | 200 | мл&#10;Соль | | по вкусу"
+                      th:text="${recipe.amountsText}"></textarea>
+        </label>
+        <p class="muted small">
+            По строке на ингредиент в формате <code>Название | число | единица</code>.
+            Если количество неважно, оставьте число пустым — будет «по вкусу».
+        </p>
+
+        <label>Способ приготовления
+            <textarea name="instructions" rows="8" maxlength="8000" required
+                      th:text="${recipe.instructions}"></textarea>
+        </label>
+
+        <button type="submit" class="btn">Отправить на модерацию</button>
+    </form>
+</main>
+</body>
+</html>

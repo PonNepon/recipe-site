@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Рецепт (админ)')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin/recipes}">← К списку рецептов</a></p>
+    <h1 th:text="${recipe.id == null} ? 'Новый рецепт' : 'Редактирование рецепта'">Рецепт</h1>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+
+    <form th:action="@{/admin/recipes/save}" method="post" class="form wide">
+        <input type="hidden" name="id" th:value="${recipe.id}">
+
+        <label>Название
+            <input type="text" name="title" th:value="${recipe.title}" required maxlength="200">
+        </label>
+        <label>Краткое описание
+            <textarea name="description" rows="2" maxlength="2000" th:text="${recipe.description}"></textarea>
+        </label>
+        <label>Категория
+            <select name="categoryId">
+                <option value="">— без категории —</option>
+                <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${recipe.category != null and recipe.category.id == c.id}">Категория</option>
+            </select>
+        </label>
+        <label>Время приготовления, мин
+            <input type="number" name="cookingTime" min="1" max="1440" th:value="${recipe.cookingTimeMinutes}">
+        </label>
+        <label>На сколько порций рассчитаны количества ингредиентов
+            <input type="number" name="servings" min="1" max="50" th:value="${recipe.servings}">
+        </label>
+
+        <fieldset>
+            <legend>Ингредиенты</legend>
+            <div th:replace="~{fragments/layout :: ingredientPicker(${ingredientGroups}, ${selectedIds}, 'ingredientIds')}"></div>
+            <label>Новые ингредиенты (через запятую)
+                <input type="text" name="newIngredients" placeholder="Например: Базилик, Оливковое масло">
+            </label>
+            <label>Количество ингредиентов
+                <textarea name="amounts" rows="8"
+                          placeholder="Яйца | 4 | шт.&#10;Молоко | 200 | мл&#10;Соль | | по вкусу"
+                          th:text="${recipe.amountsText}"></textarea>
+            </label>
+            <p class="muted small">
+                По строке на ингредиент в формате <code>Название | число | единица</code>.
+                Если число не указано, будет «по вкусу». Ингредиент, которого нет в списке выше,
+                добавится в рецепт сам. Чтобы убрать ингредиент, удалите его строку и снимите галочку.
+            </p>
+        </fieldset>
+
+        <label>Способ приготовления
+            <textarea name="instructions" rows="8" maxlength="8000" th:text="${recipe.instructions}"></textarea>
+        </label>
+
+        <button type="submit" class="btn">Сохранить</button>
+    </form>
+    <form th:if="${recipe.id != null}" th:action="@{/admin/recipes/{id}/tip(id=${recipe.id})}" method="post"
+          class="form wide">
+        <label>👵 Совет Бабы Шуры (показывается на странице рецепта)
+            <textarea name="tip" rows="3" maxlength="600" th:text="${recipe.tip}"></textarea>
+        </label>
+        <button type="submit" class="btn btn-small">Сохранить совет</button>
+    </form>
+</main>
+</body>
+</html>

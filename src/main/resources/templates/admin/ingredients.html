@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ингредиенты')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <p><a th:href="@{/admin}">← Админ-панель</a></p>
+    <h1>🥕 Ингредиенты</h1>
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <p class="muted small">
+        Здесь можно переименовать ингредиент, перенести его в другую группу панели выбора,
+        объединить дубли (например, «Сыр» и «сыр») и удалить неиспользуемые.
+        Пометка <span class="dup-flag">возможный дубль</span> значит, что есть ингредиент с почти таким же названием.
+    </p>
+
+    <div class="table-filter">
+        <input type="text" id="ingFilter" placeholder="Поиск по названию…">
+        <label class="check"><input type="checkbox" id="unusedOnly"> только неиспользуемые</label>
+        <label class="check"><input type="checkbox" id="dupOnly"> только возможные дубли</label>
+        <span class="muted">Показано: <b id="ingShown">0</b> из <span th:text="${rows.size()}">0</span></span>
+    </div>
+
+    <table class="table ing-admin" id="ingTable">
+        <thead>
+        <tr><th>Название</th><th>Группа в панели</th><th>Рецептов</th><th>Объединить с…</th><th></th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${rows}"
+            th:attr="data-name=${#strings.toLowerCase(r.ingredient.name)},data-usage=${r.usage},data-dup=${r.duplicate}">
+            <td>
+                <form th:action="@{/admin/ingredients/{id}/rename(id=${r.ingredient.id})}" method="post" class="rename-form">
+                    <input type="text" name="name" th:value="${r.ingredient.name}" maxlength="100" required>
+                    <button type="submit" class="btn btn-small btn-outline" title="Переименовать">✏️</button>
+                </form>
+                <span class="dup-flag" th:if="${r.duplicate}">возможный дубль</span>
+            </td>
+            <td>
+                <form th:action="@{/admin/ingredients/{id}/group(id=${r.ingredient.id})}" method="post">
+                    <select name="group" onchange="this.form.submit()">
+                        <option value="" th:selected="${r.ingredient.groupName == null}">Автоматически</option>
+                        <option th:each="g : ${groups}" th:value="${g}" th:text="${g}"
+                                th:selected="${r.ingredient.groupName != null and r.ingredient.groupName == g}">Группа</option>
+                    </select>
+                </form>
+                <span class="muted small" th:if="${r.ingredient.groupName == null}">сейчас: <span th:text="${r.group}">группа</span></span>
+            </td>
+            <td th:text="${r.usage}">0</td>
+            <td>
+                <form th:action="@{/admin/ingredients/{id}/merge(id=${r.ingredient.id})}" method="post" class="merge-form"
+                      onsubmit="return confirm('Выбранный ингредиент заменит этот во всех рецептах, а этот будет удалён. Продолжить?');">
+                    <select name="targetId" required>
+                        <option value="">— выбрать —</option>
+                        <th:block th:each="o : ${rows}">
+                            <option th:unless="${o.ingredient.id == r.ingredient.id}"
+                                    th:value="${o.ingredient.id}" th:text="${o.ingredient.name}">Ингредиент</option>
+                        </th:block>
+                    </select>
+                    <button type="submit" class="btn btn-small btn-outline">Объединить</button>
+                </form>
+            </td>
+            <td class="actions">
+                <form th:action="@{/admin/ingredients/{id}/delete(id=${r.ingredient.id})}" method="post"
+                      onsubmit="return confirm('Удалить ингредиент?');">
+                    <button type="submit" class="btn btn-small btn-danger"
+                            th:disabled="${r.usage > 0}"
+                            th:title="${r.usage > 0} ? 'Используется в рецептах — сначала объедините' : 'Удалить'">Удалить</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<script>
+    (function () {
+        var rows = document.querySelectorAll('#ingTable tbody tr');
+        var text = document.getElementById('ingFilter');
+        var unused = document.getElementById('unusedOnly');
+        var dup = document.getElementById('dupOnly');
+        var shown = document.getElementById('ingShown');
+
+        function apply() {
+            var q = text.value.trim().toLowerCase(), n = 0;
+            rows.forEach(function (row) {
+                var ok = (!q || row.dataset.name.indexOf(q) !== -1)
+                    && (!unused.checked || row.dataset.usage === '0')
+                    && (!dup.checked || row.dataset.dup === 'true');
+                row.style.display = ok ? '' : 'none';
+                if (ok) n++;
+            });
+            shown.textContent = n;
+        }
+
+        text.addEventListener('input', apply);
+        unused.addEventListener('change', apply);
+        dup.addEventListener('change', apply);
+        apply();
+    })();
+</script>
+</body>
+</html>
